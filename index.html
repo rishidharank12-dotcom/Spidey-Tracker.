@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Spidey Tracker Mobile</title>
+
+  <!-- Retro Pixel Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Press Start 2P', monospace;
+      image-rendering: pixelated;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body, html {
+      width: 100vw;
+      height: 100vh;
+      background: radial-gradient(circle at center, #11368a 0%, #06194a 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Outer Console Frame */
+    #console-container {
+      position: relative;
+      width: 98vw;
+      height: 96vh;
+      max-width: 440px;
+      max-height: 860px;
+      background-color: #3ea3c1;
+      border: 5px solid #0d2636;
+      border-radius: 20px;
+      padding: 50px 10px 52px 10px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 10px rgba(255,255,255,0.3);
+      transition: background-color 0.4s ease;
+      overflow: hidden;
+    }
+
+    /* Theme Variations */
+    #console-container.theme-symbiote {
+      background-color: #22252a;
+      border-color: #000000;
+    }
+    #console-container.theme-iron {
+      background-color: #a31c1c;
+      border-color: #5c0d0d;
+    }
+
+    /* Hanging Spidey Top Left (Menu Trigger) */
+    .hanging-spidey-btn {
+      position: absolute;
+      top: -2px;
+      left: 12px;
+      width: 48px;
+      height: 60px;
+      z-index: 50;
+      cursor: pointer;
+    }
+
+    .hanging-spidey-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* Top Center Pixel Logo Asset - Fixed Sizing & Centering */
+    .header-logo-container {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 28px;
+      max-width: 220px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0px 3px 0px rgba(0,0,0,0.6));
+    }
+
+    .header-logo-container img {
+      height: 100%;
+      width: auto;
+      object-fit: contain;
+      image-rendering: pixelated;
+    }
+
+    /* Top Right Button */
+    .btn-top-right {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      width: 36px;
+      height: 36px;
+      background: #ffffff;
+      border: 3px solid #000000;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      box-shadow: 0 3px 0 #000000;
+      cursor: pointer;
+      padding: 3px;
+    }
+
+    .btn-top-right img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* Left Sidebar Push Tabs */
+    .sidebar-tabs {
+      position: absolute;
+      left: -2px;
+      top: 95px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 30;
+    }
+
+    .side-tab {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #000000;
+      border-left: none;
+      border-radius: 0 8px 8px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 2px 3px 0 #000000;
+    }
+
+    .tab-green { background: #55b97c; }
+    .tab-red { background: #e65555; }
+
+    /* Map Area Container */
+    #map-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border: 4px solid #0a1f2d;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #020d1a;
+      z-index: 5;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .leaflet-tile-layer {
+      filter: brightness(0.55) invert(1) contrast(1.6) hue-rotate(190deg) saturate(3);
+    }
+
+    /* FUNCTIONAL INTERACTIVE COMPASS OVERLAY */
+    .compass-container {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      width: 46px;
+      height: 46px;
+      background: rgba(9, 23, 33, 0.85);
+      border: 2px solid #5bb3d6;
+      border-radius: 50%;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 8px rgba(91, 179, 214, 0.5);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .compass-container:active {
+      transform: scale(0.9);
+    }
+
+    .compass-dial {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .compass-mark {
+      position: absolute;
+      font-size: 6px;
+      color: #5bb3d6;
+      font-weight: bold;
+    }
+    .mark-n { top: 2px; }
+    .mark-s { bottom: 2px; }
+    .mark-e { right: 3px; }
+    .mark-w { left: 3px; }
+
+    .compass-needle {
+      position: absolute;
+      width: 4px;
+      height: 22px;
+      background: linear-gradient(to bottom, #ff4757 50%, #ffffff 50%);
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      transform-origin: center center;
+      transition: transform 0.15s ease-out;
+    }
+
+    /* IN-SCREEN RETRO LOADING OVERLAY */
+    #loading-screen {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #181818 url('loadingscreen.jpg') center center / cover no-repeat;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 40px;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+
+    /* Eye Blink Animation Mask */
+    .eye-blink-mask {
+      position: absolute;
+      top: 48%;
+      left: 50.8%;
+      width: 16px;
+      height: 20px;
+      background: #e54d4d;
+      border: 2px solid #0d0d0d;
+      border-radius: 50%;
+      transform-origin: center;
+      opacity: 0;
+      z-index: 16;
+      animation: blinkSequence 3.2s forwards;
+    }
+
+    @keyframes blinkSequence {
+      0% { opacity: 0; transform: scaleY(1); }
+      30% { opacity: 0; }
+      40% { opacity: 1; transform: scaleY(1); } 
+      50% { opacity: 1; transform: scaleY(0.1); } 
+      58% { opacity: 1; transform: scaleY(1); } 
+      85% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    .welcome-text-box {
+      width: 80%;
+      text-align: center;
+      color: #6a8296;
+      font-size: 8px;
+      line-height: 1.6;
+      text-shadow: 1px 1px 0px #000000;
+      letter-spacing: 0.5px;
+      z-index: 16;
+    }
+
+    #loading-screen.loaded {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    /* Recenter Button */
+    .map-recenter-btn {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      z-index: 10;
+      width: 32px;
+      height: 32px;
+      background: #091a2e;
+      border: 2px solid #7ce3f7;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    }
+
+    /* Slide-out Menu */
+    #pause-menu {
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: rgba(6, 19, 33, 0.95);
+      border-right: 4px solid #3ea3c1;
+      z-index: 45;
+      padding: 60px 20px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: left 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      color: #7ce3f7;
+    }
+
+    #pause-menu.menu-open {
+      left: 0;
+    }
+
+    .menu-title {
+      font-size: 10px;
+      color: #e85353;
+      text-align: center;
+      border-bottom: 2px dashed #3ea3c1;
+      padding-bottom: 8px;
+    }
+
+    .menu-section-label {
+      font-size: 7px;
+      color: #ffca36;
+      margin-top: 4px;
+    }
+
+    .menu-btn {
+      background: #11283d;
+      border: 2px solid #3ea3c1;
+      color: #ffffff;
+      padding: 10px;
+      font-size: 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .stats-box, .about-box {
+      background: #020912;
+      border: 2px solid #1c4566;
+      padding: 8px;
+      font-size: 6px;
+      line-height: 1.5;
+      border-radius: 4px;
+      color: #aae7f5;
+    }
+
+    /* Bottom HUD */
+    .bottom-hud {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      z-index: 30;
+    }
+
+    .spidey-character-sprite {
+      position: absolute;
+      bottom: -2px;
+      left: -2px;
+      width: 44px;
+      height: 48px;
+      z-index: 35;
+      cursor: pointer;
+    }
+
+    .spidey-character-sprite img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .ticker-container {
+      flex: 1;
+      margin-left: 38px;
+      height: 32px;
+      background: #091721;
+      border: 3px solid #000000;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      padding: 0 6px;
+    }
+
+    .ticker-text {
+      color: #7ce3f7;
+      font-size: 7px;
+      white-space: nowrap;
+    }
+
+    .audio-btn {
+      width: 32px;
+      height: 32px;
+      background: #c5d0d6;
+      border: 3px solid #000;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .audio-btn:active {
+      background: #8e9ea7;
+    }
+
+    /* Custom Leaflet Popup */
+    .leaflet-popup-content-wrapper {
+      background: #ffe3a0;
+      border: 3px solid #000;
+      border-radius: 6px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      color: #000;
+      box-shadow: 0 3px 0 #000;
+    }
+
+    .leaflet-popup-tip {
+      background: #ffe3a0;
+      border: 2px solid #000;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="console-container">
+
+    <!-- Top Left Menu Trigger -->
+    <div class="hanging-spidey-btn" onclick="toggleMenu()">
+      <img src="spidey-top.png" alt="Hanging Spidey" />
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pause-menu">
+      <div class="menu-title">=== PAUSE MENU ===</div>
+      <div class="menu-section-label">SUIT THEME:</div>
+      <div class="menu-btn" onclick="setTheme('classic')">CLASSIC SUIT (BLUE)</div>
+      <div class="menu-btn" onclick="setTheme('symbiote')">SYMBIOTE SUIT (BLACK)</div>
+      <div class="menu-btn" onclick="setTheme('iron')">IRON SPIDER (RED/GOLD)</div>
+
+      <div class="menu-section-label">QUICK ACTIONS:</div>
+      <div class="menu-btn" onclick="triggerSpiderSense(); toggleMenu();">SPIDER-SENSE PING</div>
+      <div class="menu-btn" onclick="clearSightings(); toggleMenu();">CLEAR ALL SIGHTINGS</div>
+
+      <div class="menu-section-label">LIVE HUD STATS:</div>
+      <div class="stats-box">
+        <div>LOGGED SIGHTINGS: <span id="stat-count">0</span></div>
+        <div>GPS STATUS: <span id="stat-gps">CONNECTING...</span></div>
+      </div>
+
+      <div class="about-box">
+        <div><strong>SPIDEY TRACKER v2.0</strong></div>
+        <div>DEVELOPED BY: RISHIDHARAN</div>
+      </div>
+    </div>
+
+    <!-- Top Center Graphic Logo -->
+    <div class="header-logo-container">
+      <img src="spidertrackertextlogo.png" alt="LOGO" />
+    </div>
+
+    <!-- Top Right White Push Button -->
+    <div class="btn-top-right" onclick="triggerSpiderSense()">
+      <img src="spidey logo.png" alt="Spider" />
+    </div>
+
+    <!-- Left Push Tabs -->
+    <div class="sidebar-tabs">
+      <div class="side-tab tab-green" onclick="zoomInMap()">
+        <svg width="12" height="12" viewBox="0 0 100 100"><path d="M 40,10 H 60 V 90 H 40 Z M 10,40 H 90 V 60 H 10 Z" fill="#000000"/></svg>
+      </div>
+      <div class="side-tab tab-red" onclick="zoomOutMap()">
+        <svg width="12" height="12" viewBox="0 0 100 100"><path d="M 10,40 H 90 V 60 H 10 Z" fill="#000000"/></svg>
+      </div>
+    </div>
+
+    <!-- Map Wrapper -->
+    <div id="map-wrapper">
+      <div id="map"></div>
+
+      <!-- Functional Interactive Compass Overlay -->
+      <div class="compass-container" id="compass-btn" onclick="resetNorth()" title="Reset North">
+        <div class="compass-dial">
+          <span class="compass-mark mark-n">N</span>
+          <span class="compass-mark mark-e">E</span>
+          <span class="compass-mark mark-s">S</span>
+          <span class="compass-mark mark-w">W</span>
+          <div class="compass-needle" id="compass-needle"></div>
+        </div>
+      </div>
+
+      <!-- In-Screen Loading Overlay -->
+      <div id="loading-screen">
+        <div class="eye-blink-mask"></div>
+        <div class="welcome-text-box">
+          WELCOME TO THE SPIDEY TRACKER.<br/><br/>
+          INTERACT WITH THE MAP TO VIEW SPIDER-MAN SIGHTINGS ALL OVER THE WORLD.
+        </div>
+      </div>
+
+      <!-- Recenter Button -->
+      <div class="map-recenter-btn" onclick="reCenterGPS()" title="Recenter Location">
+        <svg width="18" height="18" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="35" fill="none" stroke="#7ce3f7" stroke-width="10"/>
+          <circle cx="50" cy="50" r="12" fill="#7ce3f7"/>
+          <path d="M 50,0 V 20 M 50,80 V 100 M 0,50 H 20 M 80,50 H 100" stroke="#7ce3f7" stroke-width="10"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Standing Spidey -->
+    <div class="spidey-character-sprite" onclick="playWebSlingSound()">
+      <img src="spidey-bottom.png" alt="Standing Spidey" />
+    </div>
+
+    <!-- Bottom HUD -->
+    <div class="bottom-hud">
+      <div class="ticker-container">
+        <div class="ticker-text" id="ticker">ACQUIRING LIVE GPS TARGET...</div>
+      </div>
+
+      <div class="audio-btn" id="audio-toggle-btn" onclick="toggleAudio()">
+        <svg id="speaker-icon" width="14" height="14" viewBox="0 0 100 100">
+          <path d="M 10,35 H 35 L 70,10 V 90 L 35,65 H 10 Z M 80,35 H 95 V 65 H 80 Z" fill="#000000"/>
+        </svg>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let userLat = 13.0827, userLng = 80.2707; // Initial Fallback
+    let userMarker = null;
+    let customMarkers = [];
+    let isMenuOpen = false;
+    let isMuted = false;
+
+    // Initialize Map
+    const map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false
+    }).setView([20.0, 0.0], 3);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19
+    }).addTo(map);
+
+    // Custom Spot Icon using spideyspot.png
+    const spideySpotIcon = L.icon({
+      iconUrl: 'spideyspot.png',
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
+      popupAnchor: [0, -16]
+    });
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function play8BitBeep() {
+      if (isMuted) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    }
+
+    function playWebSlingSound() {
+      if (isMuted) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(1000, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.2);
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.2);
+      updateTicker("THWIP! LIVE SIGHTING RECORDED!");
+    }
+
+    function toggleAudio() {
+      isMuted = !isMuted;
+      const speakerIcon = document.getElementById('speaker-icon');
+      
+      if (isMuted) {
+        speakerIcon.innerHTML = `<path d="M 10,35 H 35 L 70,10 V 90 L 35,65 H 10 Z M 80,30 L 95,45 M 95,30 L 80,45" stroke="#000000" stroke-width="8" fill="none"/>`;
+        updateTicker("AUDIO SFX: MUTED");
+      } else {
+        speakerIcon.innerHTML = `<path d="M 10,35 H 35 L 70,10 V 90 L 35,65 H 10 Z M 80,35 H 95 V 65 H 80 Z" fill="#000000"/>`;
+        play8BitBeep();
+        updateTicker("AUDIO SFX: ACTIVATED");
+      }
+    }
+
+    function zoomInMap() {
+      play8BitBeep();
+      map.zoomIn();
+      updateTicker("ZOOM LEVEL INCREASED.");
+    }
+
+    function zoomOutMap() {
+      play8BitBeep();
+      map.zoomOut();
+      updateTicker("ZOOM LEVEL DECREASED.");
+    }
+
+    function toggleMenu() {
+      play8BitBeep();
+      isMenuOpen = !isMenuOpen;
+      const menu = document.getElementById('pause-menu');
+      if (isMenuOpen) {
+        menu.classList.add('menu-open');
+        updateTicker("PAUSE MENU ACTIVATED.");
+      } else {
+        menu.classList.remove('menu-open');
+      }
+    }
+
+    function setTheme(theme) {
+      play8BitBeep();
+      const consoleContainer = document.getElementById('console-container');
+      consoleContainer.className = '';
+      if (theme === 'symbiote') {
+        consoleContainer.classList.add('theme-symbiote');
+        updateTicker("SUIT CHANGED: SYMBIOTE MODE");
+      } else if (theme === 'iron') {
+        consoleContainer.classList.add('theme-iron');
+        updateTicker("SUIT CHANGED: IRON SPIDER MODE");
+      } else {
+        updateTicker("SUIT CHANGED: CLASSIC RED/BLUE");
+      }
+      toggleMenu();
+    }
+
+    // Secondary IP-Based Geolocation Fallback
+    async function fetchIPLocation() {
+      try {
+        const res = await fetch('https://ipapi.co/json/');
+        const data = await res.json();
+        if (data.latitude && data.longitude) {
+          userLat = data.latitude;
+          userLng = data.longitude;
+          document.getElementById('stat-gps').innerText = "IP-ACTIVE";
+          return true;
+        }
+      } catch (e) {
+        console.warn("IP Lookup failed/skipped:", e);
+      }
+      return false;
+    }
+
+    // ACCURATE GEOLOCATION SYSTEM
+    function fetchUserLocation() {
+      return new Promise((resolve) => {
+        if ("geolocation" in navigator) {
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              userLat = position.coords.latitude;
+              userLng = position.coords.longitude;
+              document.getElementById('stat-gps').innerText = "GPS-ACCURATE";
+              resolve();
+            },
+            async (error) => {
+              console.warn("GPS Request Error/Denied. Querying IP Location...", error);
+              const success = await fetchIPLocation();
+              if (!success) {
+                document.getElementById('stat-gps').innerText = "DEFAULT";
+              }
+              resolve();
+            },
+            {
+              enableHighAccuracy: true,
+              timeout: 10000,
+              maximumAge: 0
+            }
+          );
+        } else {
+          fetchIPLocation().then(() => resolve());
+        }
+      });
+    }
+
+    // COMPASS LOGIC
+    function updateCompassHeading(heading) {
+      const needle = document.getElementById('compass-needle');
+      if (needle) {
+        needle.style.transform = `rotate(${heading}deg)`;
+      }
+    }
+
+    function resetNorth() {
+      play8BitBeep();
+      updateCompassHeading(0);
+      map.panTo(map.getCenter(), { animate: true });
+      updateTicker("COMPASS RE-ALIGNED TO NORTH.");
+    }
+
+    // Mobile Gyroscope Tracking
+    if (window.DeviceOrientationEvent) {
+      window.addEventListener('deviceorientation', (event) => {
+        if (event.alpha !== null) {
+          updateCompassHeading(360 - event.alpha);
+        }
+      });
+    }
+
+    window.addEventListener('load', async () => {
+      await fetchUserLocation();
+
+      setTimeout(() => {
+        document.getElementById('loading-screen').classList.add('loaded');
+        map.invalidateSize();
+
+        map.flyTo([userLat, userLng], 15, {
+          animate: true,
+          duration: 2.2
+        });
+
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.marker([userLat, userLng], { icon: spideySpotIcon })
+          .addTo(map)
+          .bindPopup("<b>YOUR CURRENT LOCATION</b>");
+
+        setTimeout(() => {
+          if (userMarker) userMarker.openPopup();
+          updateTicker(`TARGET ACQUIRED: [${userLat.toFixed(3)}, ${userLng.toFixed(3)}]`);
+        }, 2400);
+
+      }, 1000);
+    });
+
+    map.on('click', function(e) {
+      if (isMenuOpen) {
+        toggleMenu();
+        return;
+      }
+      play8BitBeep();
+      const newMarker = L.marker([e.latlng.lat, e.latlng.lng], { icon: spideySpotIcon })
+        .addTo(map)
+        .bindPopup("<b>SPIDEY SIGHTING LOGGED!</b>")
+        .openPopup();
+      
+      customMarkers.push(newMarker);
+      document.getElementById('stat-count').innerText = customMarkers.length;
+      updateTicker(`NEW SIGHTING LOGGED AT [${e.latlng.lat.toFixed(2)}, ${e.latlng.lng.toFixed(2)}]`);
+    });
+
+    function reCenterGPS() {
+      play8BitBeep();
+      map.invalidateSize();
+      map.flyTo([userLat, userLng], 15, { animate: true, duration: 2.0 });
+      if (userMarker) userMarker.openPopup();
+      updateTicker("RE-CENTERING ON TARGET...");
+    }
+
+    function clearSightings() {
+      play8BitBeep();
+      customMarkers.forEach(m => map.removeLayer(m));
+      customMarkers = [];
+      document.getElementById('stat-count').innerText = 0;
+      updateTicker("ALL CUSTOM SIGHTINGS CLEARED.");
+    }
+
+    function triggerSpiderSense() {
+      playWebSlingSound();
+      updateTicker("⚠️ SPIDER-SENSE TINGLING NEARBY!");
+    }
+
+    function updateTicker(msg) {
+      document.getElementById('ticker').innerText = msg;
+    }
+  </script>
+</body>
+</html>
